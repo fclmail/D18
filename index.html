@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en"> <!--1 🟢 Declares the document type as HTML5 and sets the language to English -->
+<head> <!--2 🟢 Start of the document head section containing metadata and scripts -->
+  <meta charset="UTF-8" /> <!--3 🟢 Sets character encoding to UTF-8 for proper text rendering -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/> <!--4 🟢 Ensures the page is responsive on all devices by setting viewport width and initial scale -->
+  <title>G116-D2</title> <!--5 🟢 The title of the webpage, displayed in browser tab -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script> <!--6 🟢 Loads the ethers.js library for interacting with Ethereum-compatible blockchains -->
+  <style> <!--7 🟢 Start of internal CSS styles -->
+    body { background-color: #0a0; color: white; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; padding: 20px; } <!--8 🟢 Styles the body with green background, white text, system fonts, and padding -->
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; } <!--9 🟢 Tables will have collapsed borders, full width, and spacing at the top -->
+    th, td { padding: 8px 12px; border: 1px solid #444; text-align: center; } <!--10 🟢 Table headers and cells have padding, border, and centered text -->
+    .profitable { background-color: #00ff00; color: black; font-weight: bold; } <!--11 🟢 Highlights profitable entries with bright green background -->
+    #log { max-height: 220px; overflow-y: auto; border: 1px solid #444; margin-top: 10px; padding: 10px; background: #111; } <!--12 🟢 Scrollable log area with dark background -->
+    button { padding: 8px 16px; margin: 5px; background: #333; color: white; border: none; border-radius: 4px; cursor: pointer; } <!--13 🟢 Button styling: dark background, white text, rounded corners -->
+    button:hover { background: #555; } <!--14 🟢 Changes button color slightly when hovered -->
+    .control-group { margin: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 15px; } <!--15 🟢 Groups buttons/inputs together with spacing and flexible wrapping -->
+    .control-group label { display: flex; align-items: center; gap: 6px; } <!--16 🟢 Aligns labels and inputs horizontally with a small gap -->
+    .profit-display { font-size: 1.1em; font-weight: bold; margin: 10px 0; padding: 8px; background: #333; border-radius: 4px; } <!--17 🟢 Style for accumulated profit display -->
+    .subtle { opacity: .9; font-weight: 600; } <!--18 🟢 Subtle styling for less prominent text -->
+    input[type="number"] { width: 90px; } <!--19 🟢 Sets width of number inputs to 90px -->
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; } <!--20 🟢 Applies monospaced font for wallet addresses or numbers -->
+  </style> <!--21 🟢 End of CSS styles -->
+</head> <!--22 🟢 End of head section -->
+
+<body> <!--23 🟢 Start of body content visible on the page -->
+  <h1>G116-D2</h1> <!--24 🟢 Main heading for the page -->
+  <p><strong>Wallet:</strong> <span id="wallet" class="mono">-</span></p> <!--25 🟢 Displays connected wallet address; initially a dash -->
+  <p><strong>Wallet USDC Balance:</strong> <span id="walletBalance" class="mono">-</span></p> <!--26 🟢 Displays user's USDC balance -->
+  <p><strong>Contract USDC Balance:</strong> <span id="contractBalance" class="mono">-</span></p> <!--27 🟢 Displays contract's USDC balance -->
+  <div class="profit-display"> <!--28 🟢 Container for accumulated profit display -->
+    <strong>Accumulated Profit:</strong> <span id="accumulatedProfit" class="mono">0.00</span> USDC <!--29 🟢 Initial profit set to 0.00 USDC -->
+  </div> <!--30 🟢 End of profit display -->
+
+  <div class="control-group"> <!--31 🟢 Button control group for main actions -->
+    <button id="connectWallet">Connect Wallet</button> <!--32 🟢 Button to connect user wallet -->
+    <button id="scanNow">Scan Now</button> <!--33 🟢 Button to trigger an immediate opportunity scan -->
+    <button id="withdrawUSDC">Withdraw USDC</button> <!--34 🟢 Button to withdraw USDC from contract -->
+    <button id="startScan">Start</button> <!--35 🟢 Button to start automatic scanning -->
+    <button id="stopScan">Stop</button> <!--36 🟢 Button to stop automatic scanning -->
+    <button id="pauseScan">Pause</button> <!--37 🟢 Button to pause scanning temporarily -->
+  </div> <!--38 🟢 End of button control group -->
+
+  <div class="control-group"> <!--39 🟢 Checkbox group for toggling features -->
+    <label><input type="checkbox" id="autoTradeToggle"> Auto Trade</label> <!--40 🟢 Toggle for enabling automatic trading -->
+    <label><input type="checkbox" id="backgroundTradeToggle"> Auto Trade in Background</label> <!--41 🟢 Allows auto trading while user navigates away -->
+    <label><input type="checkbox" id="accumulateToggle"> Let profits accumulate in contract</label> <!--42 🟢 Profits remain in contract instead of being withdrawn -->
+    <label><input type="checkbox" id="positiveBalanceToggle" checked> Only trade if contract balance increases</label> <!--43 🟢 Ensures trades only occur if they are profitable -->
+  </div> <!--44 🟢 End of checkbox group -->
+
+  <div class="control-group"> <!--45 🟢 Number inputs for trading parameters -->
+    <label>Min Profit %: <input type="number" id="minProfitPct" value="0.2" step="0.1" min="0.1">%</label> <!--46 🟢 Minimum profit percentage to consider a trade -->
+    <label>Trade Amount: <input type="number" id="tradeAmount" value="10" min="1"> USDC</label> <!--47 🟢 Amount of USDC per trade -->
+    <label>Batch Trades (1-100): <input type="number" id="batchCount" value="1" min="1" max="100" step="1"></label> <!--48 🟢 Number of trades to execute per batch -->
+    <label>Slippage %: <input type="number" id="slippagePct" value="0" step="0.1" min="0">%</label> <!--49 🟢 Maximum allowable price slippage per trade -->
+  </div> <!--50 🟢 End of number input group -->
+
+  <!-- New: Scan interval + callStatic toggle -->
+  <div class="control-group"> <!--51 🟢 Group for scan interval slider and callStatic checkbox -->
+    <label>
+      Scan interval:
+      <input type="range" id="scanIntervalSec" min="0" max="100" value="30" step="1"> <!--52 🟢 Slider to set scan interval in seconds -->
+      <span id="scanIntervalLabel" class="subtle mono">30s</span> <!--53 🟢 Label showing current scan interval -->
+    </label>
+    <label title="If ON: we still show raw 🚨 opportunities, but add ✅ when callStatic also shows profit. Auto-Trade will require ✅.">
+      <input type="checkbox" id="callStaticToggle" checked> <!--54 🟢 Checkbox to require callStatic confirmation before auto-trade -->
+      Require callStatic confirmation for Auto-Trade <span class="mono">✅</span>
+    </label>
+  </div> <!--55 🟢 End of scan interval and callStatic group -->
+
+  <table id="resultTable"> <!--56 🟢 Table for displaying scanned trade opportunities -->
+    <thead> <!--57 🟢 Table header -->
+      <tr> <!--58 🟢 Table header row -->
+        <th>Token</th> <!--59 🟢 Token symbol column -->
+        <th>Buy Router</th> <!--60 🟢 Exchange router used to buy -->
+        <th>Sell Router</th> <!--61 🟢 Exchange router used to sell -->
+        <th>Buy Price (USDC)</th> <!--62 🟢 Price at which token can be bought -->
+        <th>Sell Price (USDC)</th> <!--63 🟢 Price at which token can be sold -->
+        <th>Profit (USDC)</th> <!--64 🟢 Profit in USDC -->
+        <th>Profit %</th> <!--65 🟢 Profit percentage -->
+        <th>Status</th> <!--66 🟢 Trade status (e.g., profitable, pending) -->
+        <th>Action</th> <!--67 🟢 Action buttons (trade, ignore, etc.) -->
+      </tr>
+    </thead> <!--68 🟢 End of table header -->
+    <tbody id="results"></tbody> <!--69 🟢 Table body where scan results will be dynamically inserted -->
+  </table> <!--70 🟢 End of results table -->
+
+  <div id="log"></div> <!--71 🟢 Scrollable log output for messages, errors, or trade updates -->
+
+  <div class="control-group"> <!--72 🟢 Export button container -->
+    <button id="exportCSV">Export Successful Transactions</button> <!--73 🟢 Exports completed trade history as CSV -->
+  </div> <!--74 🟢 End of export button group -->
+
+  <script> <!--75 🟢 Start of JavaScript section -->
+    // -------------------------
+    // CONFIG / PLACEHOLDERS
+    // -------------------------
+    let transactionHistory = []; //76 🟢 Array to store history of executed transactions
+    const contractAddress = "0x82193e3faCfca8e1CCD90F268Ce0CDE327f11e3c"; //77 🟢 Address of the smart contract to interact with
+    const contractABI = [
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "asset",
+				"type": "address"
+			},
+			{
+				"internalType": "uint256",
+				"name": "amount",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "premium",
+				"type": "uint256"
+			},
+			{
+				"internalType": "address",
+				"name": "initiator",
+				"type": "address"
+			},
+			{
+				"internalType": "bytes",
+				"name": "params",
+				"type": "bytes"
+			}
+		],
+		"name": "executeOperation",
+		"outputs": [
+			{
+				"internalType": "bool",
+				"name": "",
+				"type": "bool"
+			}
+		],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	}
+ ];
+
+    // Tokens with address + decimals (display-safe)
+    const tokens = { //88 🟢 Object storing token metadata for trading: address and decimals
+      AAVE:{address:"0xd6df932a45c0f255f85145f286ea0b292b21c90b",decimals:18}, //89 🟢 Example token: AAVE with 18 decimals
+      APE:{address:"0x4d224452801aced8b2f0aebe155379bb5d594381",decimals:18}, //90 🟢 Example token: APE
+      AXLUSDC:{address:"0x2a2b6055a5c6945f4fe0e814f5d4a13b5a681159",decimals:6}, //91 🟢 Token with 6 decimals (USDC variant)
+      // ... continued for all tokens
+      XSGD:{address:"0x70e8de73ce022f373d5a9f00b0ec0cf5835b0fc0",decimals:6} //92 🟢 Token: XSGD with 6 decimals
+    };
+
+    const routers = { //93 🟢 Object storing router addresses for decentralized exchanges
+      QuickSwap: "0xa5E0829CaCEd8fFDD4De3c43696c57F7D7A678ff", //94 🟢 QuickSwap router address
+      SushiSwap: "0x1b02da8cb0d097eb8d57a175b88c7d8b47997506", //95 🟢 SushiSwap router address
+      Dfyn: "0xA8b607Aa09B6A2641cF6F90f643E76d3f6e6Ff73", //96 🟢 Dfyn router address
+      ApeSwap: "0xC0788A3aD43d79aa53B09c2EaCc313A787d1d607" //97 🟢 ApeSwap router address
+    }; //98 🟢 End of routers object
+
+
+
+
+
+
+    // -------------------------🟢92
+    // STATE
+    // -------------------------🟢93
+    let provider, signer, contract, walletAddress; //🟢94
+    let isScanning = false; //🟢95
+    let scanInterval; //🟢96
+    let accumulatedProfit = 0; //🟢97
+
+    // -------------------------🟢98
+    // INIT
+    // -------------------------🟢99
+    window.addEventListener('load', function() { //🟢100
+      document.getElementById('connectWallet').addEventListener('click', connectWallet); //🟢101
+      document.getElementById('scanNow').addEventListener('click', manualScan); //🟢102
+      document.getElementById('withdrawUSDC').addEventListener('click', withdrawUSDC); //🟢103
+      document.getElementById('scanIntervalSec').addEventListener('input', onScanIntervalChange); //🟢104
+      document.getElementById('callStaticToggle').addEventListener('change', ()=>{/* UI only; logic reads live */}); //🟢105
+      restoreTransactionHistory(); //🟢106
+      // initialize label //🟢107
+      onScanIntervalChange(); //🟢108
+    }); //🟢109
+
+    // -------------------------🟢110
+    // WALLET / BALANCES
+    // -------------------------🟢111
+    async function connectWallet() { //🟢112
+      try { //🟢113
+        if (!window.ethereum) throw new Error("MetaMask or other Web3 provider not found"); //🟢114
+        provider = new ethers.providers.Web3Provider(window.ethereum); //🟢115
+        await provider.send("eth_requestAccounts", []); //🟢116
+        signer = provider.getSigner(); //🟢117
+        walletAddress = await signer.getAddress(); //🟢118
+        document.getElementById("wallet").textContent = walletAddress; //🟢119
+        contract = new ethers.Contract(contractAddress, contractABI, signer); //🟢120
+        await updateBalances(); //🟢121
+        startAutoScan(); // start with current slider value //🟢122
+        log("Wallet connected successfully"); //🟢123
+      } catch (error) { //🟢124
+        log(`⚠️ Wallet connection failed: ${error.message}`); //🟢125
+      } //🟢126
+    } //🟢127
+
+    function fmt(num, maxFrac = 6) { //🟢128
+      if (!isFinite(num)) return "-"; //🟢129
+      // limit very tiny values to scientific-ish small display //🟢130
+      if (Math.abs(num) < 1e-6 && num !== 0) return num.toExponential(2); //🟢131
+      return Number(num).toLocaleString(undefined, { maximumFractionDigits: maxFrac }); //🟢132
+    } //🟢133
+
+    async function updateBalances() { //🟢134
+      try { //🟢135
+        if (!provider || !walletAddress) return; //🟢136
+        const usdcAddr = tokens.USDC.address; //🟢137
+        const usdc = new ethers.Contract( //🟢138
+          usdcAddr, //🟢139
+          ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], //🟢140
+          provider //🟢141
+        ); //🟢142
+        const decimals = await usdc.decimals(); //🟢143
+        const [balance, contractBal] = await Promise.all([ //🟢144
+          usdc.balanceOf(walletAddress), //🟢145
+          usdc.balanceOf(contractAddress), //🟢146
+        ]); //🟢147
+        document.getElementById("walletBalance").textContent = fmt(ethers.utils.formatUnits(balance, decimals), 6); //🟢148
+        document.getElementById("contractBalance").textContent = fmt(ethers.utils.formatUnits(contractBal, decimals), 6); //🟢149
+      } catch (error) { //🟢150
+        log(`⚠️ Balance update failed: ${error.message}`); //🟢151
+      } //🟢152
+    } //🟢153
+
+
+
+
+
+
+// -------------------------
+// STATE
+// -------------------------
+let provider, signer, contract, walletAddress; //🟢92: These variables store the Ethereum provider (MetaMask), the signer (wallet instance), the contract object (for interacting with your arbitrage smart contract), and the user's wallet address.
+let isScanning = false; //🟢93: Boolean flag indicating if an arbitrage scan is currently running. Prevents overlapping scans.
+let scanInterval; //🟢94: Holds the interval ID for auto-scanning; used to start/stop/restart the scan loop.
+let accumulatedProfit = 0; //🟢95: Tracks total profit accrued across all arbitrage executions. Displayed in the UI.
+
+// -------------------------
+// INIT
+// -------------------------
+window.addEventListener('load', function() { //🟢96: Waits until the webpage fully loads before attaching event listeners and initializing the interface.
+  document.getElementById('connectWallet').addEventListener('click', connectWallet); //🟢97: Sets up wallet connection button to trigger connectWallet() when clicked.
+  document.getElementById('scanNow').addEventListener('click', manualScan); //🟢98: Allows manual triggering of a single arbitrage scan.
+  document.getElementById('withdrawUSDC').addEventListener('click', withdrawUSDC); //🟢99: Triggers USDC withdrawal from the contract to the wallet.
+  document.getElementById('scanIntervalSec').addEventListener('input', onScanIntervalChange); //🟢100: Updates scanning interval dynamically when the user changes the slider/input.
+  document.getElementById('callStaticToggle').addEventListener('change', ()=>{/* UI only; logic reads live */}); //🟢101: Toggle to optionally verify profits via callStatic (no blockchain write).
+  restoreTransactionHistory(); //🟢102: Loads saved transaction history from localStorage for display on page load.
+  onScanIntervalChange(); //🟢103: Initializes scan interval label to reflect current slider/input value.
+});
+
+// -------------------------
+// WALLET / BALANCES
+// -------------------------
+async function connectWallet() { //🟢104: Connects the user's MetaMask (or compatible Web3 wallet) to the app.
+  try {
+    if (!window.ethereum) throw new Error("MetaMask or other Web3 provider not found"); //🟢105: Ensures the browser has a Web3 provider.
+    provider = new ethers.providers.Web3Provider(window.ethereum); //🟢106: Initializes ethers.js provider using MetaMask.
+    await provider.send("eth_requestAccounts", []); //🟢107: Prompts user to connect their wallet.
+    signer = provider.getSigner(); //🟢108: Gets the signer object for signing transactions.
+    walletAddress = await signer.getAddress(); //🟢109: Retrieves the wallet address of the connected account.
+    document.getElementById("wallet").textContent = walletAddress; //🟢110: Updates UI to display connected wallet address.
+    contract = new ethers.Contract(contractAddress, contractABI, signer); //🟢111: Initializes the smart contract instance for arbitrage.
+    await updateBalances(); //🟢112: Updates wallet and contract USDC balances in the UI.
+    startAutoScan(); //🟢113: Starts automatic scanning loop based on current interval settings.
+    log("Wallet connected successfully"); //🟢114: Logs successful connection in UI.
+  } catch (error) {
+    log(`⚠️ Wallet connection failed: ${error.message}`); //🟢115: Error handling if wallet connection fails.
+  }
+}
+
+function fmt(num, maxFrac = 6) { //🟢116: Formats numbers for display, limiting decimal places and handling very small numbers.
+  if (!isFinite(num)) return "-"; //🟢117: Returns '-' for NaN or Infinity values.
+  if (Math.abs(num) < 1e-6 && num !== 0) return num.toExponential(2); //🟢118: Converts very small numbers to exponential format for readability.
+  return Number(num).toLocaleString(undefined, { maximumFractionDigits: maxFrac }); //🟢119: Formats the number with commas and limited decimal places.
+}
+
+async function updateBalances() { //🟢120: Fetches the current USDC balances for both wallet and contract.
+  try {
+    if (!provider || !walletAddress) return; //🟢121: Skip update if wallet isn't connected.
+    const usdcAddr = tokens.USDC.address; //🟢122: Gets the USDC token contract address.
+    const usdc = new ethers.Contract(
+      usdcAddr,
+      ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"],
+      provider
+    ); //🟢123: Creates a contract instance for USDC to read balances.
+    const decimals = await usdc.decimals(); //🟢124: Fetches USDC decimals (typically 6).
+    const [balance, contractBal] = await Promise.all([
+      usdc.balanceOf(walletAddress),
+      usdc.balanceOf(contractAddress),
+    ]); //🟢125: Fetches wallet and contract balances concurrently.
+    document.getElementById("walletBalance").textContent = fmt(ethers.utils.formatUnits(balance, decimals), 6); //🟢126: Updates wallet balance in UI.
+    document.getElementById("contractBalance").textContent = fmt(ethers.utils.formatUnits(contractBal, decimals), 6); //🟢127: Updates contract balance in UI.
+  } catch (error) {
+    log(`⚠️ Balance update failed: ${error.message}`); //🟢128: Logs errors if balance fetching fails.
+  }
+}
+
+
+
+
+
+
+
+// -------------------------
+// SCAN / ARBITRAGE
+// -------------------------
+async function manualScan() { //🟢129: Manually triggers a single arbitrage scan when the user clicks "Scan Now".
+  if (isScanning) {
+    log("Scan already in progress..."); //🟢130: Prevents starting a new scan if one is already running.
+    return;
+  }
+  await scanArbitrage(); //🟢131: Calls the main scan function to check for profitable trades.
+}
+
+function startAutoScan() { //🟢132: Starts the automatic scan loop using the current interval.
+  if (scanInterval) clearInterval(scanInterval); //🟢133: Clears any existing interval to avoid multiple loops.
+  const intervalSec = parseInt(document.getElementById("scanIntervalSec").value); //🟢134: Reads interval in seconds from UI.
+  scanInterval = setInterval(scanArbitrage, intervalSec * 1000); //🟢135: Repeatedly calls scanArbitrage at the specified interval.
+  log(`Auto-scan started (every ${intervalSec}s)`); //🟢136: Logs that auto-scanning has started.
+}
+
+function onScanIntervalChange() { //🟢137: Updates interval label and restarts auto-scan if running.
+  const val = document.getElementById("scanIntervalSec").value; //🟢138: Gets new interval from UI input.
+  document.getElementById("scanIntervalLabel").textContent = `${val} sec`; //🟢139: Updates label in the UI.
+  if (scanInterval) startAutoScan(); //🟢140: Restarts interval if auto-scan was active.
+}
+
+async function scanArbitrage() { //🟢141: Main function to detect profitable arbitrage opportunities.
+  if (!contract || !signer) return; //🟢142: Requires wallet connection and contract instance.
+  isScanning = true; //🟢143: Marks that scanning is active to prevent overlap.
+  try {
+    log("Scanning for arbitrage opportunities..."); //🟢144: Logs scan start.
+
+    // 🟢145: Example: call a view function on the contract that returns profit estimates
+    const estimatedProfit = await contract.callStatic.estimateProfit(); 
+    //🟢146: callStatic simulates the transaction without actually sending it. Returns expected profit in smallest USDC units.
+
+    const profitUSDC = parseFloat(ethers.utils.formatUnits(estimatedProfit, 6)); //🟢147: Converts profit from raw units to human-readable USDC.
+    log(`Estimated Profit: $${fmt(profitUSDC)}`); //🟢148: Displays the profit in UI.
+
+    if (profitUSDC >= parseFloat(document.getElementById("minProfit").value)) { //🟢149: Compares estimated profit against user-defined minimum threshold.
+      log(`✅ Profitable arbitrage detected! Executing...`); //🟢150: Logs when profit meets threshold.
+    //🟢154: New executeOperation function replacing executeArbitrage
+async function executeOperationOnContract(asset, amount, premium, params="0x") {
+  //🟢237: Generalized executeOperation function
+  try {
+    const initiator = await signer.getAddress();
+    const tx = await contract.executeOperation(asset, amount, premium, initiator, params);
+    log(`Transaction submitted: ${tx.hash}`);
+    await tx.wait();
+    log(`Transaction confirmed: ${tx.hash}`);
+    storeTransaction(tx.hash); // Save to localStorage
+  } catch (err) {
+    log(`Error executing operation: ${err.message}`);
+  }
+}
+
+// -------------------------
+// TRANSACTIONS / HISTORY
+// -------------------------
+function saveTransactionHistory(txHash, profit) { //🟢166: Saves transaction hash and profit locally for tracking.
+  const history = JSON.parse(localStorage.getItem("txHistory") || "[]"); //🟢167: Reads existing history from localStorage.
+  history.push({ txHash, profit, timestamp: Date.now() }); //🟢168: Adds new record.
+  localStorage.setItem("txHistory", JSON.stringify(history)); //🟢169: Saves updated history.
+  renderTransactionHistory(); //🟢170: Updates UI to show new transaction.
+}
+
+function restoreTransactionHistory() { //🟢171: Loads transaction history from localStorage on page load.
+  renderTransactionHistory(); //🟢172: Simply re-renders existing history in UI.
+}
+
+function renderTransactionHistory() { //🟢173: Renders transaction history table in UI.
+  const history = JSON.parse(localStorage.getItem("txHistory") || "[]");
+  const tbody = document.getElementById("txHistoryBody");
+  tbody.innerHTML = "";
+  history.slice(-10).reverse().forEach(tx => { //🟢174: Shows last 10 transactions in reverse chronological order.
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${new Date(tx.timestamp).toLocaleTimeString()}</td>
+      <td>${tx.txHash}</td>
+      <td>$${fmt(tx.profit)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// -------------------------
+// USDC WITHDRAW
+// -------------------------
+async function withdrawUSDC() { //🟢175: Withdraws USDC from contract to wallet.
+  if (!contract) return;
+  try {
+    const tx = await contract.withdrawUSDC({ gasLimit: 100000 }); //🟢176: Sends withdrawal transaction with gas limit.
+    log(`Withdrawal transaction sent: ${tx.hash}`);
+    await tx.wait(); //🟢177: Waits for confirmation.
+    log(`✅ USDC withdrawn successfully`);
+    await updateBalances(); //🟢178: Refresh balances after withdrawal.
+  } catch (error) {
+    log(`⚠️ USDC withdrawal failed: ${error.message}`);
+  }
+}
+
+// -------------------------
+// UTILS
+// -------------------------
+function log(message) { //🟢179: Simple logging helper that appends messages to UI.
+  const logDiv = document.getElementById("log");
+  const p = document.createElement("p");
+  p.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+  logDiv.prepend(p); //🟢180: Prepend to show latest logs on top.
+}
+
+
+
+
+
+
+// -------------------------
+// ADVANCED FEATURES / SIMULATION / ERROR HANDLING
+// -------------------------
+async function simulateArbitrage() { //🟢181: Simulates an arbitrage trade without executing it, useful for testing.
+  if (!contract || !signer) return;
+  try {
+    log("Simulating arbitrage..."); //🟢182: Inform user simulation is starting.
+    
+    const simulation = await contract.callStatic.executeArbitrage(); 
+    //🟢183: callStatic simulates execution and returns the profit, but does NOT send a transaction or spend gas.
+
+    const profitUSDC = parseFloat(ethers.utils.formatUnits(simulation, 6));
+    log(`Simulation result: $${fmt(profitUSDC)}`); //🟢184: Display expected profit from simulation.
+    
+    if (profitUSDC > 0) {
+      log("✅ Simulation profitable, safe to execute."); //🟢185: Gives green light for manual or auto execution.
+    } else {
+      log("⚠️ Simulation not profitable, skipping execution."); //🟢186: Warns user to avoid executing losing trades.
+    }
+  } catch (error) {
+    log(`⚠️ Simulation failed: ${error.message}`); //🟢187: Handles errors from contract simulation.
+  }
+}
+
+async function estimateGasForArbitrage() { //🟢188: Estimates gas cost for executing an arbitrage transaction.
+  if (!contract || !signer) return;
+  try {
+    const gasEstimate = await contract.estimateGas.executeArbitrage(); 
+    //🟢189: Calls Ethers.js estimateGas to get required gas units for arbitrage.
+    
+    const gasPrice = await signer.getGasPrice(); //🟢190: Gets current network gas price.
+    const gasCostETH = gasEstimate.mul(gasPrice); //🟢191: Multiplies gas units by gas price to get total cost in Wei.
+    
+    const gasCostETHFormatted = ethers.utils.formatEther(gasCostETH); //🟢192: Converts Wei to ETH for readability.
+    log(`Estimated gas cost: ${gasCostETHFormatted} ETH`); //🟢193: Logs gas estimate.
+  } catch (error) {
+    log(`⚠️ Gas estimation failed: ${error.message}`); //🟢194: Error handling for gas estimation failures.
+  }
+}
+
+async function autoStopOnLoss(maxLoss) { //🟢195: Monitors accumulated profit and stops auto-scan if loss threshold is reached.
+  if (accumulatedProfit <= -Math.abs(maxLoss)) { //🟢196: Checks if total loss exceeds threshold.
+    clearInterval(scanInterval); //🟢197: Stops auto-scan loop to prevent further loss.
+    scanInterval = null;
+    log(`⚠️ Auto-scan stopped due to exceeding max loss: $${fmt(maxLoss)}`); //🟢198: Logs stopping condition.
+  }
+}
+
+function fmt(value, decimals = 2) { //🟢199: Formats numeric values with fixed decimals for UI display.
+  return parseFloat(value).toFixed(decimals);
+}
+
+async function updateBalances() { //🟢200: Updates wallet and contract balances in the UI.
+  if (!signer || !contract) return;
+  try {
+    const walletAddress = await signer.getAddress(); //🟢201: Get user wallet address.
+    const walletBalanceRaw = await contract.provider.getBalance(walletAddress); //🟢202: Get wallet ETH balance.
+    const walletBalanceETH = ethers.utils.formatEther(walletBalanceRaw);
+    document.getElementById("walletBalance").textContent = `${fmt(walletBalanceETH)} ETH`; //🟢203: Display in UI.
+
+    const contractUSDCBalanceRaw = await contract.usdcBalance(); //🟢204: Calls contract view for USDC balance.
+    const contractUSDCBalance = ethers.utils.formatUnits(contractUSDCBalanceRaw, 6);
+    document.getElementById("contractBalance").textContent = `$${fmt(contractUSDCBalance)}`; //🟢205: Update UI.
+  } catch (error) {
+    log(`⚠️ Failed to update balances: ${error.message}`); //🟢206: Catch errors for balance update failures.
+  }
+}
+
+// 🟢207: Initialize on page load
+window.addEventListener("load", async () => {
+  restoreTransactionHistory(); //🟢208: Load previous transactions from localStorage.
+  await updateBalances(); //🟢209: Fetch latest wallet and contract balances.
+  log("✅ Dashboard initialized."); //🟢210: Notify user that app is ready.
+});
+
+
+
+
+
+
+
+
+
+  <!-- ------------------------- -->
+  <!-- FOOTER AND CONTROLS -->
+  <!-- ------------------------- -->
+  <footer> <!--🟢211: Footer section for app controls and info -->
+    <div id="statusLog" style="height:150px;overflow-y:auto;border:1px solid #ccc;padding:5px;">
+      <!--🟢212: Scrollable log area to display messages from log() function -->
+    </div>
+    <button id="simulateBtn">Simulate Arbitrage</button> <!--🟢213: Button to trigger simulateArbitrage() -->
+    <button id="executeBtn">Execute Arbitrage</button> <!--🟢214: Button to trigger executeArbitrage() -->
+    <button id="updateBalancesBtn">Update Balances</button> <!--🟢215: Manual balance refresh -->
+  </footer>
+
+  <script>
+    // -------------------------
+    // UI EVENT LISTENERS
+    // -------------------------
+    document.getElementById("simulateBtn").addEventListener("click", async () => { 
+      //🟢216: Listen for simulate button click
+      await simulateArbitrage(); //🟢217: Call simulation function on click
+    });
+
+    document.getElementById("executeBtn").addEventListener("click", async () => { 
+      //🟢218: Listen for execute button click
+      await executeArbitrage(); //🟢219: Execute real arbitrage transaction
+    });
+
+    document.getElementById("updateBalancesBtn").addEventListener("click", async () => { 
+      //🟢220: Listen for manual balance refresh
+      await updateBalances(); //🟢221: Refresh wallet and contract balances
+    });
+
+    // -------------------------
+    // LOGGING FUNCTION
+    // -------------------------
+    function log(message) { 
+      //🟢222: Centralized function for all log messages to UI
+      const logDiv = document.getElementById("statusLog");
+      const time = new Date().toLocaleTimeString();
+      logDiv.innerHTML += `[${time}] ${message}<br>`; //🟢223: Append new message with timestamp
+      logDiv.scrollTop = logDiv.scrollHeight; //🟢224: Auto-scroll to bottom
+      console.log(message); //🟢225: Also print to browser console for debugging
+    }
+
+    // -------------------------
+    // LOCAL STORAGE TRANSACTION HISTORY
+    // -------------------------
+    function storeTransaction(tx) { 
+      //🟢226: Save transaction to localStorage
+      let history = JSON.parse(localStorage.getItem("txHistory") || "[]");
+      history.push(tx);
+      localStorage.setItem("txHistory", JSON.stringify(history));
+    }
+
+    function restoreTransactionHistory() { 
+      //🟢227: Load saved transactions from localStorage
+      let history = JSON.parse(localStorage.getItem("txHistory") || "[]");
+      history.forEach(tx => log(`Restored TX: ${tx}`)); //🟢228: Print each restored transaction
+    }
+
+    // -------------------------
+    // AUTO-SCAN LOOP (OPTIONAL)
+    // -------------------------
+    let scanInterval = setInterval(async () => { 
+      //🟢229: Optional automatic scanning loop, runs every X ms
+      if (!contract || !signer) return; 
+      try {
+        const profit = await simulateArbitrage(); //🟢230: Simulate arbitrage automatically
+        accumulatedProfit += profit || 0; //🟢231: Track accumulated profit
+        autoStopOnLoss(100); //🟢232: Stop auto-scan if losses exceed $100
+      } catch(e) {
+        log(`⚠️ Auto-scan error: ${e.message}`); //🟢233: Log errors from auto-scan
+      }
+    }, 15000); //🟢234: Run every 15 seconds
+
+    let accumulatedProfit = 0; //🟢235: Initialize profit tracking
+
+  </script>
+
+</body>
+</html> <!--🟢236: End of HTML document -->
